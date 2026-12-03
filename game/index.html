@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Garden — grow words, harvest flowers</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BB%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #f4efe2; color: #2b2118;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { max-width: 1160px; margin: 0 auto; padding: 12px 18px 20px; }
+  header.top { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header.top h1 { margin: 0; font-size: 34px; letter-spacing: .5px; color: #2f7d32; }
+  header.top h1 span { color: #d95f2b; }
+  header.top .tag { color: #6d5c4a; font-size: 15px; }
+  header.top .spacer { flex: 1; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 9px 14px;
+    background: #2f7d32; color: #fff; font-weight: 600; }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.ghost { background: #fffdf6; color: #2f7d32; border: 2px solid #2f7d32; }
+  button.warn { background: #d95f2b; }
+  button.small { padding: 6px 10px; font-size: 14px; }
+  .layout { display: flex; gap: 18px; margin-top: 10px; align-items: flex-start; }
+  .garden { flex: 1 1 560px; background: #fffdf6; border: 3px solid #8a6a4b; border-radius: 16px;
+    padding: 14px 16px; box-shadow: 0 4px 0 #e3d9c2; }
+  .garden h2 { margin: 0 0 4px; font-size: 17px; color: #6b4f36; }
+  .garden h2 b { color: #2f7d32; }
+  #grid { display: grid; grid-template-columns: repeat(5, 88px); gap: 8px; justify-content: center;
+    margin: 10px auto 6px; }
+  .tile { width: 88px; height: 88px; border-radius: 12px; border: 3px solid #c9b896; background: #fffaf0;
+    font-size: 34px; font-weight: 800; color: #2b2118; position: relative; padding: 0; line-height: 1; }
+  .tile .mark { position: absolute; right: 4px; top: 2px; font-size: 22px; }
+  .tile.next { background: #e8f5c8; border-color: #7fb069; }
+  .tile.sel { background: #ffd166; border-color: #d95f2b; transform: translateY(-2px); }
+  .tile.flower { background: #fde7f0; border-color: #e85d9e; }
+  .tile.bloom { background: #ffd6e7; border-color: #e85d9e; box-shadow: 0 0 0 3px #ff8fab; }
+  .tile.weed { background: #d9e8c9; border-color: #4a7c2f; color: #4a7c2f; }
+  .tile.shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  #current { min-height: 40px; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #2f7d32; }
+  #current .hint { font-size: 15px; letter-spacing: 0; font-weight: 400; color: #6d5c4a; }
+  #message { min-height: 46px; text-align: center; font-size: 15px; padding: 6px 8px; border-radius: 8px; }
+  #message.good { background: #e6f4e6; color: #2f7d32; }
+  #message.bad { background: #fdeceb; color: #b3261e; }
+  #message.info { background: #f4efe2; color: #6d5c4a; }
+  .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  .side { flex: 0 0 330px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: #fffdf6; border: 2px solid #e3d9c2; border-radius: 14px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: #6b4f36; }
+  .stat { display: flex; justify-content: space-between; font-size: 16px; padding: 3px 0; }
+  .stat b { font-size: 18px; }
+  .bar { height: 12px; background: #e9e0cc; border-radius: 6px; overflow: hidden; margin: 4px 0 8px; }
+  .bar i { display: block; height: 100%; background: #e85d9e; }
+  .bar.weedbar i { background: #4a7c2f; }
+  #word-bank { list-style: none; margin: 0; padding: 0; max-height: 150px; overflow: auto; font-size: 15px; }
+  #word-bank li { padding: 3px 0; border-bottom: 1px dashed #e3d9c2; }
+  #word-bank li span { color: #6d5c4a; font-size: 13px; }
+  #word-bank .empty { color: #6d5c4a; font-style: italic; }
+  .fine { font-size: 13px; color: #6d5c4a; }
+  .overlay { position: fixed; inset: 0; background: rgba(43, 33, 24, .55); display: flex;
+    align-items: center; justify-content: center; z-index: 10; padding: 20px; }
+  .overlay[hidden], [hidden] { display: none !important; }
+  .sheet { background: #fffdf6; border-radius: 18px; border: 3px solid #8a6a4b; max-width: 620px; width: 100%;
+    padding: 22px 26px; max-height: 92vh; overflow: auto; }
+  .sheet h2 { margin: 0 0 4px; font-size: 30px; color: #2f7d32; }
+  .sheet h2 span { color: #d95f2b; }
+  .sheet p { margin: 8px 0; font-size: 16px; line-height: 1.45; }
+  .sheet ul { margin: 8px 0; padding-left: 20px; font-size: 15px; line-height: 1.55; }
+  .sheet .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .sheet .big { font-size: 18px; padding: 12px 20px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1>🌻 Word <span>Garden</span></h1>
+    <span class="tag">Grow words. Harvest flowers. Mind the weeds.</span>
+    <span class="spacer"></span>
+    <span class="tag" id="hud-mode">Free Play</span>
+    <button id="btn-mute" class="ghost small" type="button">🔊 Sound on</button>
+    <button id="btn-how" class="ghost small" type="button">How to play</button>
+  </header>
+
+  <div class="layout">
+    <section class="garden" aria-label="Letter garden">
+      <h2>🌱 The garden — <b>click letters that touch</b> to spell a word</h2>
+      <div id="grid" role="grid" aria-label="5 by 5 letter grid"></div>
+      <div id="current"><span class="hint">Pick letters, then Submit — or type them</span></div>
+      <div id="message" class="info" role="status">Welcome to the garden!</div>
+      <div class="controls">
+        <button id="btn-submit" type="button">🌸 Submit word</button>
+        <button id="btn-cancel" class="ghost" type="button">Cancel</button>
+        <button id="btn-clear-weed" class="warn" type="button">🧹 Clear weed −15 pts</button>
+      </div>
+      <p class="fine" style="text-align:center">Scores: 3 letters +10 · 4 letters +20 · 5 letters +40 · 6+ letters +80 ·
+        3 flowers in a row +50 · Weeds sprout every 20 s — 6 weeds and the garden is lost.</p>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h3>Harvest</h3>
+        <div class="stat"><span>Score</span><b id="hud-score">0</b></div>
+        <div class="stat"><span>Best</span><b id="hud-best">0</b></div>
+        <div class="stat"><span>Flowers</span><b id="hud-flowers">🌸 0 / 10</b></div>
+        <div class="bar"><i id="flower-bar" style="width:0%"></i></div>
+        <div class="stat"><span>Combo</span><b id="hud-combo">×1</b></div>
+        <div class="stat"><span>Time</span><b id="hud-time">0:00</b></div>
+      </div>
+      <div class="card">
+        <h3>Weeds</h3>
+        <div class="stat"><span>Weeds in the garden</span><b id="hud-weeds">🌿 0 / 6</b></div>
+        <div class="bar weedbar"><i id="weed-bar" style="width:100%"></i></div>
+        <div class="fine" id="weed-note">Next weed in 20 s. Spell a word beside a weed to pull it out.</div>
+      </div>
+      <div class="card">
+        <h3>Word bank — <span id="found-count">0</span> found</h3>
+        <ul id="word-bank"><li class="empty">No words harvested yet.</li></ul>
+      </div>
+      <div class="card">
+        <h3>New game</h3>
+        <div class="controls" style="justify-content:flex-start">
+          <button id="btn-new-daily" class="small" type="button">📅 Daily Puzzle</button>
+          <button id="btn-new-free" class="small ghost" type="button">🎲 Free Play</button>
+        </div>
+        <p class="fine">Progress saves automatically in this browser. Daily Puzzle uses today's date as its seed, so everyone plays the same garden.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay" id="screen-title">
+  <div class="sheet">
+    <h2>🌻 Word <span>Garden</span></h2>
+    <p><b>Grow words, harvest flowers.</b> The garden is a 5×5 bed of letters. Spell words from
+      letters that touch — sideways, up, down or diagonal — and every letter your word uses
+      blooms into a flower. Harvest <b>10 flowers</b> to win. But weeds sprout every 20 seconds,
+      and <b>6 weeds</b> choke the garden: you lose.</p>
+    <ul>
+      <li><b>Spell:</b> click letters in a chain, or type them. <b>Enter</b> submits, <b>Esc</b> cancels.</li>
+      <li><b>Words:</b> 3–7 letters from the garden dictionary (664 words, built in — no internet).</li>
+      <li><b>Points:</b> 3 letters +10 · 4 letters +20 · 5 letters +40 · 6+ letters +80. Valid words in a row build a combo.</li>
+      <li><b>Bloom bonus:</b> 3 flowers in a row, column or diagonal bloom for <b>+50</b>.</li>
+      <li><b>Weeds:</b> a word spelled beside a weed pulls it out. Or pay 15 points to clear one (3 times per game).</li>
+    </ul>
+    <p id="title-best" class="fine"></p>
+    <div class="row">
+      <button id="btn-daily" class="big" type="button">📅 Daily Puzzle</button>
+      <button id="btn-free" class="big ghost" type="button">🎲 Free Play</button>
+      <button id="btn-continue" class="big ghost" type="button" hidden>▶ Continue saved game</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="screen-end" hidden>
+  <div class="sheet">
+    <h2 id="end-title">🌻 Garden complete!</h2>
+    <p id="end-lines"></p>
+    <p id="end-stats" class="fine"></p>
+    <div class="row">
+      <button id="btn-again" class="big" type="button">↻ Play again</button>
+      <button id="btn-menu" class="big ghost" type="button">🏡 Title screen</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="help-modal" hidden>
+  <div class="sheet">
+    <h2>How to play</h2>
+    <ul>
+      <li>Click letters that touch each other (8 directions) to spell a word, or type the letters on your keyboard.</li>
+      <li>Press <b>Enter</b> or <b>Submit word</b> to harvest. <b>Esc</b> or <b>Cancel</b> clears your pick. <b>Backspace</b> drops the last letter.</li>
+      <li>Only words in the garden dictionary count (3–7 letters). Each word can be harvested once.</li>
+      <li>Harvest <b>10 flowers</b> to win. A weed sprouts every 20 seconds; <b>6 weeds</b> at once and the garden is lost.</li>
+      <li>Spell a word beside a weed to pull it out, or use <b>Clear weed</b> (−15 points, 3 times per game).</li>
+      <li>Three flowers in a row, column or diagonal bloom for +50. Valid words in a row build a combo bonus.</li>
+    </ul>
+    <div class="row"><button id="btn-close-help" class="big" type="button">Got it</button></div>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
